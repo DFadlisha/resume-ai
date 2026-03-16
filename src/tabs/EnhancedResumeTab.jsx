@@ -3,12 +3,22 @@ import Btn from "../components/Btn";
 import SectionLabel from "../components/SectionLabel";
 import ScoreRing from "../components/ScoreRing";
 import { callClaude, parseJSON } from "../utils/claude";
+import html2pdf from "html2pdf.js";
+import ResumeTemplate from "../components/ResumeTemplate";
+import ResumeTemplate2 from "../components/ResumeTemplate2";
+import ResumeTemplate3 from "../components/ResumeTemplate3";
+import { useRef } from "react";
 
 export default function EnhancedResumeTab({ enhanced, original, jobDesc }) {
   const [view, setView] = useState("enhanced");
   const [edited, setEdited] = useState(enhanced);
   const [rescoring, setRescoring] = useState(false);
   const [rescore, setRescore] = useState(null);
+  const [templateData, setTemplateData] = useState(null);
+  const [isParsingTemplate, setIsParsingTemplate] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState("t1");
+  const [showExport, setShowExport] = useState(false);
+  const printRef = useRef(null);
 
   const ai = (messages, system) => callClaude(messages, system, 4000);
 
@@ -21,6 +31,91 @@ export default function EnhancedResumeTab({ enhanced, original, jobDesc }) {
     setRescoring(false);
   };
 
+  const generateTemplateData = async () => {
+    if (templateData) return; // already parsed
+    setIsParsingTemplate(true);
+    try {
+      const raw = await ai([{ role: "user", content: `You are a precise data extractor. Extract the structured data from the following Resume Text and populate the exact JSON schema below. 
+CRITICAL RULE: You MUST copy the text VERBATIM. Do NOT rewrite, summarize, or omit ANY bullet points, skills, or objectives. The content in the JSON must exactly match the text provided.
+
+JSON SCHEMA:
+{
+  "name": "", "email": "", "phone": "", "linkedin": "", "objective": "Exact paragraph from text",
+  "experience": [{ "title": "", "company": "", "date": "", "bullets": ["Exact bullet 1", "Exact bullet 2"] }],
+  "education": [{ "institution": "", "degree": "", "date": "", "cgpa": "", "coursework": "" }],
+  "skills": ["<category: exact list of skills>"], "certifications": ["<exact certification>"], "workshops": ["<exact workshop>"]
+}
+
+RESUME TEXT TO PARSE:
+${edited}` }], "You are a strict JSON data extractor. Output ONLY valid JSON, no markdown.", 16000, true);
+      setTemplateData(parseJSON(raw));
+    } catch (e) {
+      console.error("Failed to parse template data", e);
+      alert("Failed to populate template data. Please try again.");
+    }
+    setIsParsingTemplate(false);
+  };
+
+  const handleSetView = (newView) => {
+    setView(newView);
+    if (newView === "template") {
+      generateTemplateData();
+    } else {
+      // If user goes back to editing, clear template data so it forces a re-parse next time
+      setTemplateData(null);
+    }
+  };
+
+  const exportToPDF = () => {
+    if (!printRef.current) {
+      alert("Please click '📄 View Template' first to generate your formatted resume before exporting.");
+      return;
+    }
+    const element = printRef.current;
+    const opt = {
+      margin: 0,
+      filename: "Enhanced_Resume.pdf",
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: { scale: 2 },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      pagebreak: { mode: "avoid-all" }
+    };
+    html2pdf().set(opt).from(element).save();
+    setShowExport(false);
+  };
+
+  const exportToDOC = () => {
+    if (!printRef.current) {
+        alert("Please click '📄 View Template' first to generate your formatted resume before exporting.");
+        return;
+    }
+    
+    const preHtml = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>Export HTML To Doc</title></head><body>";
+    const postHtml = "</body></html>";
+    const html = preHtml + printRef.current.innerHTML + postHtml;
+
+    const blob = new Blob(['\ufeff', html], {
+      type: 'application/msword'
+    });
+    
+    const url = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(html);
+    const filename = "Enhanced_Resume.doc";
+    
+    const downloadLink = document.createElement("a");
+    document.body.appendChild(downloadLink);
+    
+    if (navigator.msSaveOrOpenBlob) {
+      navigator.msSaveOrOpenBlob(blob, filename);
+    } else {
+      downloadLink.href = url;
+      downloadLink.download = filename;
+      downloadLink.click();
+    }
+    
+    document.body.removeChild(downloadLink);
+    setShowExport(false);
+  };
+
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 10 }}>
@@ -29,12 +124,43 @@ export default function EnhancedResumeTab({ enhanced, original, jobDesc }) {
           <div style={{ fontSize: 13, color: "#5e6a80" }}>Optimized for ATS & this role. Edit below then re-score.</div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Btn onClick={() => setView("original")} variant={view === "original" ? "active" : "ghost"}>Original</Btn>
-          <Btn onClick={() => setView("enhanced")} variant={view === "enhanced" ? "active" : "ghost"}>✨ Enhanced</Btn>
-          <Btn onClick={() => navigator.clipboard.writeText(edited)} variant="green">Copy</Btn>
+          <Btn onClick={() => handleSetView("enhanced")} variant={view === "enhanced" ? "active" : "ghost"}>✨ Enhanced Resume</Btn>
+          <Btn onClick={() => handleSetView("template")} variant={view === "template" ? "active" : "ghost"}>📄 View Template</Btn>
+          {view === "enhanced" && <Btn onClick={() => navigator.clipboard.writeText(edited)} variant="green">Copy</Btn>}
+          <div style={{ position: "relative" }}>
+            <Btn onClick={() => setShowExport(!showExport)} variant="blue">📄 Export ▾</Btn>
+            {showExport && (
+              <div style={{ position: "absolute", top: "100%", right: 0, marginTop: 4, background: "#1e2433", border: "1px solid #2e364f", borderRadius: 8, padding: 8, display: "flex", flexDirection: "column", gap: 4, zIndex: 100, minWidth: 140, boxShadow: "0 10px 25px rgba(0,0,0,0.5)" }}>
+                <Btn onClick={exportToPDF} variant="ghost" style={{ justifyContent: "flex-start", width: "100%", textAlign: "left", color: "#e8eaf0", border: "none" }}>📄 As PDF</Btn>
+                <Btn onClick={exportToDOC} variant="ghost" style={{ justifyContent: "flex-start", width: "100%", textAlign: "left", color: "#e8eaf0", border: "none" }}>📝 As Word (.doc)</Btn>
+              </div>
+            )}
+          </div>
         </div>
       </div>
-      <textarea value={view === "enhanced" ? edited : original} onChange={e => { if (view === "enhanced") setEdited(e.target.value); }} readOnly={view === "original"} style={{ width: "100%", minHeight: 420, background: "#060810", border: "1px solid #1e2433", borderRadius: 10, padding: 20, color: "#c8d0e0", fontSize: 13, lineHeight: 1.8, resize: "vertical", boxSizing: "border-box", fontFamily: "'DM Sans', sans-serif" }}/>
+
+      {view === "template" ? (
+        <div style={{ background: "#f0f2f5", padding: "20px", borderRadius: 10, overflowX: "auto", border: "1px solid #1e2433", position: "relative" }}>
+          {isParsingTemplate && (
+            <div style={{ position: "absolute", inset: 0, background: "rgba(255,255,255,0.8)", zIndex: 10, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column" }}>
+              <div style={{ fontSize: 24, marginBottom: 10 }}>✨</div>
+              <div style={{ color: "#000", fontWeight: "bold" }}>Generating Template Data...</div>
+            </div>
+          )}
+          <div style={{ display: "flex", justifyContent: "center", gap: 10, marginBottom: 16 }}>
+            <Btn onClick={() => setSelectedTemplate("t1")} variant={selectedTemplate === "t1" ? "blue" : "ghost"}>Template 1 (Classic)</Btn>
+            <Btn onClick={() => setSelectedTemplate("t2")} variant={selectedTemplate === "t2" ? "blue" : "ghost"}>Template 2 (Minimal)</Btn>
+            <Btn onClick={() => setSelectedTemplate("t3")} variant={selectedTemplate === "t3" ? "blue" : "ghost"}>Template 3 (Split)</Btn>
+          </div>
+          <div style={{ minWidth: "210mm" }}>
+            {selectedTemplate === "t1" && <ResumeTemplate ref={printRef} data={templateData} />}
+            {selectedTemplate === "t2" && <ResumeTemplate2 ref={printRef} data={templateData} />}
+            {selectedTemplate === "t3" && <ResumeTemplate3 ref={printRef} data={templateData} />}
+          </div>
+        </div>
+      ) : (
+        <textarea value={edited} onChange={e => setEdited(e.target.value)} style={{ width: "100%", minHeight: 420, background: "#060810", border: "1px solid #1e2433", borderRadius: 10, padding: 20, color: "#c8d0e0", fontSize: 13, lineHeight: 1.8, resize: "vertical", boxSizing: "border-box", fontFamily: "'DM Sans', sans-serif" }}/>
+      )}
       {view === "enhanced" && (
         <div style={{ marginTop: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>

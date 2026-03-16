@@ -37,7 +37,13 @@ export default function App() {
 RESUME: ${resumeText}
 JOB DESCRIPTION: ${jobDesc}
 
-JSON: {"ats_score":<0-100>,"keyword_match_pct":<0-100>,"format_score":<0-100>,"overall_grade":"<A+|A|B+|B|C|D>","found_keywords":["..."],"missing_keywords":["..."],"strengths":["...","...","..."],"weaknesses":["...","...","..."],"quick_tips":["...","...","...","..."]}`
+JSON: {"ats_score":<0-100>,"keyword_match_pct":<0-100>,"format_score":<0-100>,"overall_grade":"<A+|A|B+|B|C|D>","found_keywords":["..."],"missing_keywords":["..."],"strengths":["...","...","..."],"weaknesses":["...","...","..."],"quick_tips":["...","...","...","..."]}
+
+Evaluate based on STRICT ATS rules: 
+- Dates must be readable Month Year formats
+- Keywords must be perfectly contextualized
+- Experience must feature quantifiable metrics and strong action verbs
+- Experience must be in reverse chronological order`
       }], system, 16000, true);
 
       const parsed = parseJSON(analysisRaw);
@@ -51,7 +57,16 @@ RESUME: ${resumeText}
 JOB DESCRIPTION: ${jobDesc}
 MUST ADD KEYWORDS: ${parsed.missing_keywords?.join(", ")}
 
-Rules: weave in keywords naturally, quantify achievements, strong action verbs, ATS-friendly headers, no fake experience.`
+Rules for exactly how to write the ATS optimized text:
+1. Contact info AT THE TOP: Name, Email, Phone, Location (City, Country), LinkedIn URL. (MAKE UP MISSING, LOGICAL DATA SO THE TEMPLATE IS FULL. E.g., add a logical generic phone number or city if missing so the template isn't empty).
+2. Write a single "Professional Summary" integrating keywords.
+3. Use exact section headers ONLY: "Work Experience", "Education", "Skills", "Professional Summary", "Certifications".
+4. Experience must be exactly: "Job Title — Company Name\\nMonth Year - Month Year". Followed by 4-6 bullet points. 
+5. EVERY experience bullet must start with a strong action verb (Led, Built, Increased, etc) and quantify everything with numbers/percentages!
+6. Weave in the exact MISSING KEYWORDS matching the exact spelling from the job post.
+7. List skills as comma-separated plain text.
+8. NEVER fabricate completely fake new jobs, but dramatically upgrade the phrasing of existing ones to prove impact with numbers.
+9. Format all dates as exactly Month Year (e.g., "January 2022") and order newest first.`
       }], system);
 
       setAnalysis(parsed);
