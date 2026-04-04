@@ -1,6 +1,12 @@
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+const hashStr = (str) => {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) hash = (hash << 5) - hash + str.charCodeAt(i) | 0;
+  return "ai_cache_" + Math.abs(hash);
+};
+
 const MAX_RETRIES = 3;
 const BASE_DELAY_MS = 2000;
 
@@ -27,6 +33,13 @@ const callGemini = async (messages, system, maxTokens, expectJson = false) => {
     contents,
     generationConfig,
   });
+
+  const cacheKey = hashStr(body);
+  const cached = localStorage.getItem(cacheKey);
+  if (cached) {
+    console.log("Using cached AI response to save API limits.");
+    return cached;
+  }
 
   let lastError;
 
@@ -55,7 +68,13 @@ const callGemini = async (messages, system, maxTokens, expectJson = false) => {
     }
 
     const data = await response.json();
-    return data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+    const result = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+    
+    if (result) {
+      try { localStorage.setItem(cacheKey, result); } catch (e) { /* ignore storage full */ }
+    }
+    
+    return result;
   }
 
   throw lastError || new Error("Max retries exceeded.");
