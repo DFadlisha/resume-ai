@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import Btn from "../components/Btn";
 import SectionLabel from "../components/SectionLabel";
 import ScoreRing from "../components/ScoreRing";
@@ -7,10 +7,9 @@ import html2pdf from "html2pdf.js";
 import ResumeTemplate from "../components/ResumeTemplate";
 import ResumeTemplate2 from "../components/ResumeTemplate2";
 import ResumeTemplate3 from "../components/ResumeTemplate3";
-import { useRef } from "react";
 
 export default function EnhancedResumeTab({ enhanced, original, jobDesc }) {
-  const [view, setView] = useState("enhanced");
+  const [view, setView] = useState("template");
   const [edited, setEdited] = useState(enhanced);
   const [rescoring, setRescoring] = useState(false);
   const [rescore, setRescore] = useState(null);
@@ -20,7 +19,13 @@ export default function EnhancedResumeTab({ enhanced, original, jobDesc }) {
   const [showExport, setShowExport] = useState(false);
   const printRef = useRef(null);
 
-  const ai = (messages, system) => callClaude(messages, system, 4000);
+  const ai = (messages, system, tokens = 4000, expectJson = false) => callClaude(messages, system, tokens, expectJson);
+
+  useEffect(() => {
+    if (view === "template" && !templateData && !isParsingTemplate) {
+      generateTemplateData();
+    }
+  }, [view]);
 
   const rescoreResume = async () => {
     setRescoring(true);
@@ -120,13 +125,21 @@ ${edited}` }], "You are a strict JSON data extractor. Output ONLY valid JSON, no
     <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 10 }}>
         <div>
-          <SectionLabel>AI-ENHANCED RESUME</SectionLabel>
-          <div style={{ fontSize: 13, color: "#5e6a80" }}>Optimized for ATS & this role. Edit below then re-score.</div>
+          <SectionLabel>RESUME TEMPLATE</SectionLabel>
+          <div style={{ fontSize: 13, color: "#5e6a80" }}>Your resume has been automatically enhanced and formatted! Toggle to Editor if you wish to make manual changes.</div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Btn onClick={() => handleSetView("enhanced")} variant={view === "enhanced" ? "active" : "ghost"}>✨ Enhanced Resume</Btn>
+          <Btn onClick={() => handleSetView("enhanced")} variant={view === "enhanced" ? "active" : "ghost"}>📝 Editor</Btn>
           <Btn onClick={() => handleSetView("template")} variant={view === "template" ? "active" : "ghost"}>📄 View Template</Btn>
-          {view === "enhanced" && <Btn onClick={() => navigator.clipboard.writeText(edited)} variant="green">Copy</Btn>}
+          
+          {view === "enhanced" && (
+            <>
+              <Btn onClick={() => setEdited(original)} variant={edited === original ? "active" : "ghost"} style={{ border: "1px solid #2e364f" }}>Revert to Original</Btn>
+              <Btn onClick={() => setEdited(enhanced)} variant={edited === enhanced ? "active" : "ghost"} style={{ border: "1px solid #2e364f" }}>Use AI Version</Btn>
+              <Btn onClick={() => navigator.clipboard.writeText(edited)} variant="green">Copy</Btn>
+            </>
+          )}
+
           <div style={{ position: "relative" }}>
             <Btn onClick={() => setShowExport(!showExport)} variant="blue">📄 Export ▾</Btn>
             {showExport && (

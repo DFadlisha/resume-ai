@@ -9,8 +9,8 @@ import InterviewPrepTab from "../tabs/InterviewPrepTab";
 import JobTitlesTab from "../tabs/JobTitlesTab";
 
 const TABS = [
-  { id: "enhanced",  label: "✨ Enhanced Resume" },
-  { id: "cover",     label: "📝 Cover Letter" },
+  { id: "enhanced",  label: "✨ Enhanced Template" },
+  { id: "cover",     label: "✉️ Cover Letter" },
   { id: "interview", label: "🎤 Interview Prep" },
   { id: "titles",    label: "🎯 Job Titles" },
 ];
